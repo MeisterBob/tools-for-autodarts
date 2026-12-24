@@ -42,6 +42,18 @@ export default {
     title: "Effekt des Spielers zwischen den Darts halten",
     description: "Ein Dart ohne eigenen Effekt holt den Effekt zurück, mit dem die Aufnahme begann, etwa den des Spielers, statt gameon.",
   },
+  cricket: {
+    title: "Cricket-/Tactics-URL",
+    notSet: "Für Fortgeschrittene · nicht eingetragen",
+    body: "WLED kann ein Cricket- oder Tactics-Board nicht von sich aus zeigen, deshalb ruft jede Aktualisierung eines solchen Spiels diesen Link auf, mit <code>/cricket</code> oder <code>/tactics</code> und dahinter dem Stand jedes Feldes: die Treffer des Werfers darauf, <code>o</code>, wenn es für den Werfer offen ist, oder <code>c</code>, wenn alle Spieler es geschlossen haben. Etwas von dir muss daraus Farben machen, etwa der Beispielserver {script}. Solange das Feld leer ist, wird nichts gesendet.",
+    placeholder: "http://192.168.0.220:5000",
+    tryTitle: "Einen Board-Stand ausprobieren",
+    modes: { cricket: "Cricket", tactics: "Tactics" },
+    bull: "Bull",
+    send: "Senden",
+    sent: "Der Board-Stand wurde gesendet.",
+    notSent: "Unter diesem Link hat nichts geantwortet. Prüfe die Adresse und ob dein Server läuft.",
+  },
   gameModes: {
     description: "Die Spiele, in denen WLED leuchtet. Lobby- und Turniereffekte werden in jedem Spiel abgespielt.",
     intro: "WLED leuchtet nur in den hier eingeschalteten Spielen.",

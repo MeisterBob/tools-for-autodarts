@@ -42,6 +42,18 @@ export default {
     title: "Het effect van de speler tussen de darts vasthouden",
     description: "Een dart zonder eigen effect haalt het effect terug waarmee de beurt begon, zoals dat van de speler, in plaats van gameon.",
   },
+  cricket: {
+    title: "Cricket-/Tactics-URL",
+    notSet: "Voor gevorderden · niet ingevuld",
+    body: "WLED kan een Cricket- of Tactics-bord niet uit zichzelf tonen, dus roept elke update van zo'n spel deze link aan, met <code>/cricket</code> of <code>/tactics</code> en daarachter de stand van elk veld: de treffers van de werper erop, <code>o</code> als het voor de werper open is, of <code>c</code> als alle spelers het hebben gesloten. Iets van jezelf moet daar kleuren van maken, zoals de voorbeeldserver {script}. Zolang het leeg is, wordt er niets verstuurd.",
+    placeholder: "http://192.168.0.220:5000",
+    tryTitle: "Een bordstand uitproberen",
+    modes: { cricket: "Cricket", tactics: "Tactics" },
+    bull: "Bull",
+    send: "Versturen",
+    sent: "De bordstand is verstuurd.",
+    notSent: "Op die link antwoordde niets. Controleer het adres en of je server draait.",
+  },
   gameModes: {
     description: "De spellen waarin WLED oplicht. Lobby- en toernooi-effecten worden in elk spel afgespeeld.",
     intro: "WLED licht alleen op in de spellen die hier aan staan.",

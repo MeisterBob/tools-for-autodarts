@@ -63,6 +63,24 @@ export default {
     title: "Keep the player's effect between darts",
     description: "A dart that sets off no effect of its own brings back the effect the turn started with, such as the player's own, instead of gameon.",
   },
+  /**
+   * *Cricket / Tactics URL*, folded away at the end of the Options tab (components/Settings/Wled.vue), for advanced
+   * users: the link every update of a Cricket or Tactics game sends its board's state to (utils/wled-cricket.ts).
+   * `/cricket`, `/tactics`, `o` and `c` are what the link carries, and `script` is a link to scripts/wled.py, named by
+   * its path. `modes` are the games' names and `bull` the site's word for the field.
+   */
+  cricket: {
+    title: "Cricket / Tactics URL",
+    notSet: "For advanced users · not set",
+    body: "WLED can't show a Cricket or Tactics board by itself, so every update of such a game calls this link, with <code>/cricket</code> or <code>/tactics</code> and the state of every field after it: the thrower's marks on it, <code>o</code> when it is open for them, or <code>c</code> when every player has closed it. Something of yours has to turn that into colours, such as the example server {script}. Nothing is sent while it is empty.",
+    placeholder: "http://192.168.0.220:5000",
+    tryTitle: "Try a board state",
+    modes: { cricket: "Cricket", tactics: "Tactics" },
+    bull: "Bull",
+    send: "Send",
+    sent: "The board state was sent.",
+    notSent: "Nothing answered at that link. Check its address, and that your server is running.",
+  },
   /** The row is headed gameModes.title. */
   gameModes: {
     description: "The games it lights up in. Lobby and tournament effects play in any game.",

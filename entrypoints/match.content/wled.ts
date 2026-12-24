@@ -16,6 +16,7 @@ import { registerTriggers } from "@/utils/game-events/processor";
 import { TriggerCategory } from "@/utils/game-events/types";
 import { loadTeamCalls, turnNames } from "@/utils/team-calls";
 import { isTournamentPage, watchTournamentReady } from "@/utils/tournament-ready";
+import { CRICKET_DART_TRIGGERS, CRICKET_GAMEON, cricketBoardRequest, cricketBoardUrl } from "@/utils/wled-cricket";
 import { durationMs, restTarget } from "@/utils/wled-duration";
 import { createLightsHold, lengthMs } from "@/utils/wled-hold";
 import { type WledRequest, wledRequest } from "@/utils/wled-request";
@@ -116,6 +117,19 @@ let restInMatch = false;
 /** Whether the last match update acted on was of a won match, which rests on `idle` too. */
 let lastMatchWon = false;
 
+/**
+ * Whether the last match update acted on drew a Cricket board through the
+ * *Cricket / Tactics URL* (utils/wled-cricket.ts): then `cricket_gameon` is
+ * the resting light in place of `gameon`.
+ */
+let cricketBoard = false;
+
+/** Counts the match updates acted on, so that a board's sends still on their way after a newer update are dropped. */
+let updateCount = 0;
+
+/** The board's sends, one update's after the other's, so that they never cross. */
+let cricketQueue: Promise<void> = Promise.resolve();
+
 /** What WLED lights for a game's triggers (utils/game-events/derive.ts); a practice game's target is its own. */
 const CATEGORIES: readonly TriggerCategory[] = [
   TriggerCategory.OUTCOME,
@@ -172,6 +186,7 @@ export async function wledFx() {
     hold.clear();
     restInMatch = false;
     lastMatchWon = false;
+    cricketBoard = false;
     config = await AutodartsToolsConfig.getValue();
     lastRequest = undefined;
     turnEffect = undefined;
@@ -260,6 +275,7 @@ export function wledFxOnRemove() {
   playerUpHere = true;
   restInMatch = false;
   lastMatchWon = false;
+  cricketBoard = false;
 
   setEffectByTrigger("idle");
 }
@@ -325,6 +341,7 @@ function showEffect({ triggers, context, match }: TriggerUpdate): void {
   // What the resting effect goes by: every match update counts.
   restInMatch = true;
   lastMatchWon = (match.winner ?? -1) >= 0;
+  const update = ++updateCount;
 
   const names = turnNames(match);
   turnPlayer = names[0] ?? "";
@@ -341,6 +358,20 @@ function showEffect({ triggers, context, match }: TriggerUpdate): void {
     } else {
       setEffectByTrigger("bulloff");
     }
+    return;
+  }
+
+  // A Cricket or Tactics game with a *Cricket / Tactics URL* set: the link
+  // draws the board, so only a win keeps its own effect. Everything else
+  // lights `cricket_gameon`, never `gameon`, which would paint over the board,
+  // and the dart effects and the link follow it.
+  const boardUrl = cricketBoardUrl(config.wledFx.cricketPrefix, match);
+  cricketBoard = !!boardUrl;
+  if (boardUrl && found?.category !== TriggerCategory.OUTCOME) {
+    turnEffect = undefined;
+    cancelReturn();
+    const rest = !playerUpHere && isTriggerPresent("other") ? "other" : CRICKET_GAMEON;
+    sendCricketBoard(boardUrl, rest, update);
     return;
   }
 
@@ -396,6 +427,44 @@ function showEffect({ triggers, context, match }: TriggerUpdate): void {
 
   // gameon is the default effect to play when no other event happened
   setEffectByTrigger("gameon", { fallback: true });
+}
+
+/**
+ * A Cricket update's sends (utils/wled-cricket.ts), one after the other: the
+ * resting light (`rest`: `cricket_gameon`, or `other`), the effects on
+ * `cricket_first_dart`, `cricket_second_dart` and `cricket_third_dart`, and
+ * last the board's state to the user's link, so that nothing paints over it.
+ * They go straight out, without holding the lights or waiting for them.
+ * *Don't restart a running effect* leaves the resting light be while it shows,
+ * and sends it again after dart effects, as those have changed the lights. An
+ * update that is no longer the latest sends no more of its own.
+ */
+function sendCricketBoard(url: string, rest: string, update: number): void {
+  const player = turnPlayer;
+  const current = () => running && update === updateCount;
+  cricketQueue = cricketQueue
+    .then(async () => {
+      const restEffect = pickEffect(rest);
+      if (!current()) return;
+      if (restEffect?.url) {
+        const request = wledRequest(restEffect, player);
+        if (!isShowing(request)) {
+          lastRequest = request.key;
+          await sendWledRequest(request);
+        }
+      }
+      for (const trigger of CRICKET_DART_TRIGGERS) {
+        const effect = pickEffect(trigger);
+        if (!current()) return;
+        if (!effect?.url) continue;
+        lastRequest = undefined;
+        await sendWledRequest(wledRequest(effect, player));
+      }
+      if (!current()) return;
+      console.log("Autodarts Tools: WLED: Cricket board", url);
+      await sendWledRequest(cricketBoardRequest(url));
+    })
+    .catch(error => console.error("Autodarts Tools: WLED: Cricket board", error));
 }
 
 /** One of the switched-on effects on `trigger`, picked at random when there are more; a number also finds the ranges that take it in. */
@@ -526,10 +595,12 @@ function returnToRest(): void {
     keepTurnEffect: Boolean(config.wledFx.keepTurnEffect),
     turnEffectSettled: !!kept && wledRequest(kept, turnPlayer).key !== lastRequest,
   });
-  const rest = target === "turn" ? kept : pickEffect(target);
+  // Over a Cricket board, `gameon` would paint over it: `cricket_gameon` or nothing.
+  const resting = target === "gameon" && cricketBoard ? CRICKET_GAMEON : target;
+  const rest = resting === "turn" ? kept : pickEffect(resting);
   if (!rest || wledRequest(rest, turnPlayer).key === lastRequest) return;
 
-  console.log(`Autodarts Tools: WLED: Duration over, back to ${target}`);
+  console.log(`Autodarts Tools: WLED: Duration over, back to ${resting}`);
   setEffect(rest, { fallback: true });
 }
 

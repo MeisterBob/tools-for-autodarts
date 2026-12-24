@@ -263,6 +263,16 @@ own, nobody is signed in, and once-only triggers are marked `*` but not
 filtered. Design and what to compare the counts with:
 [`docs/superpowers/specs/2026-10-11-game-event-processor-design.md`](../docs/superpowers/specs/2026-10-11-game-event-processor-design.md).
 
+## `wled.py` — example Cricket / Tactics light server
+
+A small Flask app that answers the links WLED's *Cricket / Tactics URL* option
+calls (`/cricket/<15>/…/<bull>`, `/tactics/<10>/…/<bull>`) and draws the board
+state on a WLED ring over the UDP realtime protocol, plus a few plain routes
+(`/gameon`, `/takeout`, `/throw/<field>`, `/preset/<n>`) to use as ordinary URL
+effects. It is not part of the extension build. Set `NUM_LEDS` and `WLED_IP` at
+the top, install `Flask`, `Flask-Cors`, `requests` and `Werkzeug`, and run it
+with `python3 scripts/wled.py`; it listens on port 5000.
+
 ## Firefox for Android XPI
 
 `scripts/android-xpi.ts` turns the Firefox store zip into

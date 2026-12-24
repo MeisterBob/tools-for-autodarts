@@ -438,6 +438,8 @@ These go off in any game, whatever **Game modes** says.
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `idle`  | Leaving the match, *After the match* under **Key moments**. Outside a match and once it is won, an effect's **Duration** comes back to it                       |
 | `other` | Plays instead of every other effect while somebody outside your room is up, an online opponent say; see [Your board and the others](#your-board-and-the-others) |
+| `cricket_gameon` | In Cricket and Tactics, in place of `gameon` while a *Cricket / Tactics URL* is set, see [Cricket / Tactics URL](#cricket--tactics-url) |
+| `cricket_first_dart`, `cricket_second_dart`, `cricket_third_dart` | In Cricket and Tactics, while a *Cricket / Tactics URL* is set: sent one after another on every update, before the board's state |
 
 ### 🎚️ Trigger Priority
 The Caller, Sound FX, WLED and Animations hear about the game from one place, which reads autodarts' own game events (a dart landing, a visit starting and ending, a leg starting, a game shot) together with the match state they come with. A moment usually fits several triggers at once: the last dart of a visit is a dart (`t20`, and `t20_3` for its place), the visit's total (`180`) and its three darts together (`t20_t20_t20`), and a checkout is a dart and a `gameshot` as well.
@@ -717,6 +719,7 @@ WLED is a popular open-source firmware for controlling addressable LED strips (W
 - **Don't restart a running effect**: On the **Options** tab. An effect isn't sent again while the lights show it, so they don't start over. What counts is what is sent: the same effect with another player's name in it is sent again. The play button and **Test** always send
 - **Keep the player's effect between darts**: On the **Options** tab. A dart that sets off no effect of its own brings back the effect the turn started with, instead of `gameon`: the player's own, their team's, `next_player` or `bot_throw`. A player with an effect on their name keeps it for their whole turn, with their darts' own effects in between, and where there are several to pick from, the one their turn started with. Playing alone, the effect stays the same for the whole leg. Off by default
 - **Game modes**: The games WLED lights up in, from **Game modes** on the **Options** tab. Every game is on until you switch one off. Lobby and tournament effects (`lobby_in`, `lobby_out`, `tournament_ready`) play in any game
+- **Cricket / Tactics URL**: On the **Options** tab, folded away, for advanced users. Sends the board of a Cricket or Tactics game to a link of yours on every update, see [Cricket / Tactics URL](#cricket--tactics-url)
 - **Priority**: On the **Options** tab. Which effect wins when several fit a moment — see [Trigger Priority](#️-trigger-priority). By default a practice game's `target<N>` beats the dart that hit it, and a visit's three darts beat its total
 - **Effect sets**: Keep more than one list of effects, such as one for Halloween or a birthday, and choose which one plays. See [Effect sets](#effect-sets)
 - **Animation packs**: Ready-made animations for LED matrices, put on your WLED as presets: a whole pack as an effect set of its own, or single animations into the set you're editing. They have a tab of their own, **Animation packs**. See [Animation packs](#animation-packs)
@@ -871,6 +874,15 @@ In an online match both screens show every throw, so your lights would celebrate
 - **Your board**: the board a board page names (`/boards/<id>`), otherwise the board autodarts autoscores with in this browser, otherwise the board of your seat in the match. With more than one board on one account, each browser counts the board it autoscores with
 - **Board events** (`throw`, `takeout`, `board_started` …) belong to whoever is up: while somebody outside your room is up, `other` stays on through their takeout. In a lobby they are always yours
 - **Unchanged**: `bulloff`, the lobby and tournament triggers and `idle` play whoever is up
+
+#### Cricket / Tactics URL
+**For advanced users.** WLED can't show a Cricket or Tactics board by itself, so on every update of such a game the extension calls a link of yours with the board's state in it, and something of yours turns that into colours. Set the link's start under **Cricket / Tactics URL** on the **Options** tab; nothing is sent while it is empty.
+
+- **Format**: `[prefix]/cricket/[15]/[16]/[17]/[18]/[19]/[20]/[bull]` in Cricket, `[prefix]/tactics/[10]/…/[20]/[bull]` in Tactics
+- **Field state**: the thrower's marks on that field (`0`, `1`, `2`), `o` when it is open for the thrower, `c` when every player has closed it
+- **Effects**: while a link is set, a Cricket or Tactics game lights only its wins (`gameshot`, `matchshot` and their `+` items) with their own effects. Every other update sends, one after another, `cricket_gameon` (`other` while somebody outside your room is up), the effects on `cricket_first_dart`, `cricket_second_dart` and `cricket_third_dart`, and last the board's state, so nothing paints over it. `gameon` never plays there, not even after an effect's **Duration**: without a `cricket_gameon` effect the lights stay on the board
+- **Test**: the section sets each field's state by hand and sends the resulting link
+- **Example server**: [`scripts/wled.py`](scripts/wled.py) is a small Flask app that draws the state on a WLED ring over UDP realtime
 
 #### Best Practices
 1. **Test Effects**: Use the play button in settings to test effects before games

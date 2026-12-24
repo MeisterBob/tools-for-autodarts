@@ -339,6 +339,12 @@ export interface IConfig {
      * was the option.
      */
     keepTurnEffect?: boolean;
+    /**
+     * *Cricket / Tactics URL*: the start of the link every update of a Cricket
+     * or Tactics game sends its board's state to (utils/wled-cricket.ts).
+     * Missing or empty sends nothing.
+     */
+    cricketPrefix?: string;
     /** The effects that play: the set in use's (utils/library-sets.ts). */
     effects: IWled[];
     /**

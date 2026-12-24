@@ -227,6 +227,64 @@
           <OptionRow :description="t('wled.priority.description')" :title="t('triggerPriorities.title')">
             <PriorityOrderField v-model="config.wledFx.priorityOrder" :intro="t('wled.priority.intro')" feature="wledFx" />
           </OptionRow>
+
+          <!-- For advanced users only, so it stays folded away until it is asked for. -->
+          <div class="border-b border-[var(--ad-border-subtle)] py-4 last:border-b-0">
+            <button
+              @click="showCricketOptions = !showCricketOptions"
+              :aria-expanded="showCricketOptions"
+              aria-controls="wled-cricket-options"
+              class="flex w-full items-center justify-between gap-8 text-left"
+              type="button"
+            >
+              <span class="min-w-0">
+                <span class="block text-sm font-bold text-[var(--ad-text-primary)]">{{ t("wled.cricket.title") }}</span>
+                <span class="mt-1 block truncate text-sm text-[var(--ad-text-muted)]">
+                  {{ cricketPrefixText || t("wled.cricket.notSet") }}
+                </span>
+              </span>
+              <span
+                class="icon-[material-symbols--expand-more-rounded] shrink-0 text-xl text-[var(--ad-text-muted)] transition-transform"
+                :class="{ 'rotate-180': showCricketOptions }"
+              />
+            </button>
+            <div v-if="showCricketOptions" id="wled-cricket-options" class="mt-4 flex flex-col gap-4">
+              <p class="max-w-2xl text-sm text-[var(--ad-text-muted)]">
+                <AppTrans path="wled.cricket.body">
+                  <template #script>
+                    <a :href="CRICKET_SCRIPT_URL" class="underline" rel="noopener" target="_blank">{{ CRICKET_SCRIPT_PATH }}</a>
+                  </template>
+                </AppTrans>
+              </p>
+              <AppInput
+                id="wled-cricket-prefix"
+                v-model="cricketPrefixField"
+                :aria-label="t('wled.cricket.title')"
+                :placeholder="t('wled.cricket.placeholder')"
+              />
+              <div class="flex flex-col gap-3 rounded-[var(--ad-radius-lg)] bg-[var(--ad-surface-sunken)] p-4 ring-1 ring-inset ring-[var(--ad-border-subtle)]">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <p class="text-sm font-bold text-[var(--ad-text-primary)]">
+                    {{ t("wled.cricket.tryTitle") }}
+                  </p>
+                  <AppRadioGroup v-model="cricketTestGame" :options="cricketTestGames" button-size="sm" />
+                </div>
+                <div
+                  v-for="(field, index) in cricketTestFields"
+                  :key="field"
+                  class="flex items-center gap-3"
+                >
+                  <span class="w-10 shrink-0 font-mono text-sm text-[var(--ad-text-muted)]">{{ field === BULL_FIELD ? t("wled.cricket.bull") : field }}</span>
+                  <AppRadioGroup v-model="cricketTestStates[index + cricketTestOffset]" :options="CRICKET_TEST_STATES" button-size="sm" />
+                </div>
+                <code class="adt-code break-all">{{ cricketTestUrl }}</code>
+                <AppButton @click="sendCricketTest" :disabled="!cricketPrefixText || sendingCricketTest" auto class="self-start" size="sm">
+                  <span class="icon-[material-symbols--play-arrow-rounded]" />
+                  {{ t("wled.cricket.send") }}
+                </AppButton>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -492,13 +550,14 @@ import type { WledEffectDraft, WledEffectKind } from "@/utils/wled-dialog";
 import type { DeviceDot, WledTab } from "@/utils/wled-panel";
 
 import { useNotification } from "@/composables/useNotification";
-import { tryEffect } from "@/entrypoints/match.content/wled";
+import { sendWledRequest, tryEffect } from "@/entrypoints/match.content/wled";
 import { getAuthToken } from "@/utils/helpers";
 import { listLibrarySets } from "@/utils/library-sets";
 import { localNetworkPermission } from "@/utils/local-network";
 import { type IWled, type IWledLook, WledType } from "@/utils/storage";
 import { tokenAccount } from "@/utils/team-room";
 import { hostOf, usualAddress } from "@/utils/wled-address";
+import { type CricketGame, cricketBoardLink, cricketBoardRequest, cricketPrefix } from "@/utils/wled-cricket";
 import { parseWledCsv } from "@/utils/wled-csv";
 import { wledDevices } from "@/utils/wled-device";
 import { effectDraftOf, newEffectDraft, rgbToHex, savedEffect, switchedEffectDraft } from "@/utils/wled-dialog";
@@ -556,6 +615,15 @@ const TAB_LABELS: Record<WledTab, MessageKey> = {
   options: "wled.tabs.options",
 };
 
+/** The Cricket / Tactics URL's test board: its fields, lowest first and the bull last, as the link carries them. */
+const BULL_FIELD = "25";
+const CRICKET_FIELDS = [ "15", "16", "17", "18", "19", "20", BULL_FIELD ];
+const TACTICS_FIELDS = [ "10", "11", "12", "13", "14", ...CRICKET_FIELDS ];
+/** A field's states, as the link carries them (utils/wled-cricket.ts): the same in every language. */
+const CRICKET_TEST_STATES = [ "0", "1", "2", "o", "c" ].map(state => ({ label: state, value: state }));
+const CRICKET_SCRIPT_PATH = "scripts/wled.py";
+const CRICKET_SCRIPT_URL = "https://github.com/creazy231/tools-for-autodarts/blob/main/scripts/wled.py";
+
 const { config } = useConfig();
 const imageUrl = browser.runtime.getURL("/images/ad_wled_logo.png");
 const showEffectModal = ref(false);
@@ -609,6 +677,13 @@ const tab = ref<WledTab>("effects");
 const deviceStatus = ref<DeviceDot>("none");
 /** How many packs the catalog holds, for the Animation packs tab's label. */
 const packCount = ref(0);
+
+// The Cricket / Tactics URL
+const showCricketOptions = ref(false);
+const cricketTestGame = ref<CricketGame>("cricket");
+/** A state per field of the larger board, Tactics': Cricket's are the last seven. */
+const cricketTestStates = ref<string[]>(TACTICS_FIELDS.map(() => "0"));
+const sendingCricketTest = ref(false);
 /** The list's search. The panel holds it, not the list, so that what lies outside the list can fill it, and showing another set can empty it. */
 const listQuery = ref("");
 /** The list's picked pill, held for the same reason: a key moment shown in the list puts it back on All, or the list could hide the moment's effects. */
@@ -641,6 +716,32 @@ const {
 const libraryTitle = computed(() => (several.value ? t("library.sets.wledFx.listTitle", { set: viewedLabel.value }) : t("wled.list.title")));
 
 const tabLabels = computed(() => WLED_TABS.map(id => t(TAB_LABELS[id])));
+
+const cricketPrefixField = computed<string>({
+  get: () => config.value?.wledFx.cricketPrefix ?? "",
+  set: (prefix) => {
+    if (config.value) config.value.wledFx.cricketPrefix = prefix;
+  },
+});
+
+/** The prefix as the link starts with it; empty sends nothing. */
+const cricketPrefixText = computed(() => cricketPrefix(cricketPrefixField.value));
+
+const cricketTestGames = computed<{ label: string; value: CricketGame }[]>(() => [
+  { label: t("wled.cricket.modes.cricket"), value: "cricket" },
+  { label: t("wled.cricket.modes.tactics"), value: "tactics" },
+]);
+
+const cricketTestFields = computed(() => (cricketTestGame.value === "cricket" ? CRICKET_FIELDS : TACTICS_FIELDS));
+
+/** Where the fields shown start among the states: Cricket's fields are Tactics' last seven, and keep their states. */
+const cricketTestOffset = computed(() => TACTICS_FIELDS.length - cricketTestFields.value.length);
+
+const cricketTestUrl = computed(() => cricketBoardLink(
+  cricketPrefixText.value || t("wled.cricket.placeholder"),
+  cricketTestGame.value,
+  cricketTestStates.value.slice(cricketTestOffset.value),
+));
 /**
  * AppTabs counts its tabs: the one shown is the entry of `WLED_TABS` at that index. No other tab while the Animation
  * packs tab puts a pack, or one of its animations, on the WLED: the install's dialog lies over the bar, but AppModal
@@ -1054,6 +1155,19 @@ async function tryAndTell(effect: IWled) {
   if (outcome.ok) return;
   if (await localNetworkPermission() === "denied") showNotification(t("wled.notifications.notSentBlocked"), "error");
   else showNotification(t("wled.notifications.notSent"), "error");
+}
+
+/** The test board, sent to the Cricket / Tactics URL; says when nothing answered. */
+async function sendCricketTest() {
+  if (!cricketPrefixText.value || sendingCricketTest.value) return;
+  sendingCricketTest.value = true;
+  try {
+    const outcome = await sendWledRequest(cricketBoardRequest(cricketTestUrl.value));
+    if (outcome.ok) showNotification(t("wled.cricket.sent"), "success");
+    else showNotification(t("wled.cricket.notSent"), "error");
+  } finally {
+    sendingCricketTest.value = false;
+  }
 }
 
 async function saveEffect() {

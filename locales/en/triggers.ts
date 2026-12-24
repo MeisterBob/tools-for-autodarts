@@ -169,6 +169,11 @@ export default {
     /** `busted` is a trigger name: it stays as it is. */
     partnerRule: "Teams' partner rule takes a checkout back (busted when there is no effect for it)",
     bulloff: "Once, when the bull-off begins",
+    /** The four below play only with a Cricket / Tactics URL set (wled.cricket). */
+    cricketGameon: "In place of gameon in Cricket and Tactics, while a Cricket / Tactics URL is set",
+    cricketFirstDart: "On every update of Cricket or Tactics, first, before the board is sent to the Cricket / Tactics URL",
+    cricketSecondDart: "On every update of Cricket or Tactics, after cricket_first_dart",
+    cricketThirdDart: "On every update of Cricket or Tactics, after cricket_second_dart",
     idle: "Leaving the match",
     bull: "A bullseye",
     outside: "Any missed dart, when there is no effect on the miss itself",
